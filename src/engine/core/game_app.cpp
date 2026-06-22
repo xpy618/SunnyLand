@@ -1,7 +1,9 @@
 #include "game_app.h"
 #include "time.h"
-#include <stdexcept>
 #include "../resource/resource_manager.h"
+#include "../render/renderer.h"
+#include "../render/camera.h"
+#include <stdexcept>
 #include <SDL3/SDL.h>  //窗口，纯色图形，按键输入
 #include <spdlog/spdlog.h>
 
@@ -46,6 +48,8 @@ bool GameApp::init()
     if(!initSDL()) return false;
     if(!initTime()) return false;
     if(!initResourceManager()) return false;
+    if(!initRenderer()) return false;
+    if(!initCamera()) return false;
 
     testResourceManager();
 
@@ -70,6 +74,8 @@ bool GameApp::initSDL()
         spdlog::error("SDL_CreateRenderer failed");
         return false;      
     }
+
+    SDL_SetRenderLogicalPresentation(sdl_renderer_, 640, 360, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     spdlog::trace("SDL_Init success");
     return true;
 }
@@ -106,6 +112,28 @@ bool GameApp::initResourceManager()
     return true;
 }
 
+bool GameApp::initRenderer() {
+    try {
+        renderer_ = std::make_unique<engine::render::Renderer>(sdl_renderer_, resource_manager_.get());
+    } catch (const std::exception& e) {
+        spdlog::error("初始化渲染器失败: {}", e.what());
+        return false;
+    }
+    spdlog::trace("渲染器初始化成功。");
+    return true;
+}
+
+bool GameApp::initCamera() {
+    try {
+        camera_ = std::make_unique<engine::render::Camera>(glm::vec2(640, 360));
+    } catch (const std::exception& e) {
+        spdlog::error("初始化相机失败: {}", e.what());
+        return false;
+    }
+    spdlog::trace("相机初始化成功。");
+    return true;
+}
+
 void GameApp::handleEvents()
 {
     SDL_Event event;
@@ -118,12 +146,19 @@ void GameApp::handleEvents()
 
 void GameApp::update(float /*delta_time*/)
 {
-    //todo
+    testCamera();
 }
 
 void GameApp::render()
 {
-    //todo
+    // 1. 清除屏幕
+    renderer_->clearScreen();
+
+    // 2. 具体渲染代码
+    testRenderer();
+
+    // 3. 更新屏幕显示
+    renderer_->present();
 }
 
 void GameApp::close()
@@ -141,6 +176,7 @@ void GameApp::close()
     is_running_ = false;
 }
 
+// --- 测试用函数 ---
 void GameApp::testResourceManager()
 {
     resource_manager_->getTexture("assets/textures/Actors/eagle-attack.png");
@@ -150,5 +186,30 @@ void GameApp::testResourceManager()
     resource_manager_->unloadTexture("assets/textures/Actors/eagle-attack.png");
     resource_manager_->unloadFont("assets/fonts/VonwaonBitmap-16px.ttf", 16);
     resource_manager_->unloadSound("assets/audio/button_click.wav");
+}
+
+void GameApp::testRenderer()
+{
+    engine::render::Sprite sprite_world("assets/textures/Actors/frog.png");
+    engine::render::Sprite sprite_ui("assets/textures/UI/buttons/Start1.png");
+    engine::render::Sprite sprite_parallax("assets/textures/Layers/back.png");
+
+    static float rotation = 0.0f;
+    rotation += 0.5f;
+
+    // 注意渲染顺序
+    renderer_->drawParallax(*camera_, sprite_parallax, glm::vec2(100, 100), glm::vec2(0.5f, 0.5f), glm::bvec2(true, false));
+    renderer_->drawSprite(*camera_, sprite_world, glm::vec2(200, 200), glm::vec2(1.0f, 1.0f), rotation);
+    renderer_->drawUISprite(sprite_ui, glm::vec2(100, 100));
+
+}
+
+void GameApp::testCamera()
+{
+    auto key_state = SDL_GetKeyboardState(nullptr);
+    if (key_state[SDL_SCANCODE_UP]) camera_->move(glm::vec2(0, -1));   
+    if (key_state[SDL_SCANCODE_DOWN]) camera_->move(glm::vec2(0, 1));
+    if (key_state[SDL_SCANCODE_LEFT]) camera_->move(glm::vec2(-1, 0));
+    if (key_state[SDL_SCANCODE_RIGHT]) camera_->move(glm::vec2(1, 0));
 }
 }

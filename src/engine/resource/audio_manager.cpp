@@ -1,6 +1,6 @@
 #include "audio_manager.h"
 #include <spdlog/spdlog.h>
-#include <stdexcept>  //to std::runtime_error
+#include <stdexcept>  //for std::runtime_error
 
 namespace engine::resource {
 AudioManager::AudioManager()

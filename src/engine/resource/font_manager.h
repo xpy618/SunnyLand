@@ -2,8 +2,8 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
-#include <utility>      //to std::pair
-#include <functional>   //to std::hash
+#include <utility>      //for std::pair
+#include <functional>   //for std::hash
 #include <SDL3_ttf/SDL_ttf.h>
 
 namespace engine::resource {
