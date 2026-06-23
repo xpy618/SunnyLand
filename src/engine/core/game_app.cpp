@@ -1,5 +1,6 @@
 #include "game_app.h"
 #include "time.h"
+#include "config.h"
 #include "../resource/resource_manager.h"
 #include "../render/renderer.h"
 #include "../render/camera.h"
@@ -28,7 +29,6 @@ void GameApp::run()
         spdlog::error("GameApp::run() init failed");
         return;
     }
-    time_->setTargetFPS(144);  //临时
     while(is_running_){
         time_->update();
         float delta_time = time_->getDeltaTime();
@@ -45,6 +45,7 @@ void GameApp::run()
 bool GameApp::init()
 {
     spdlog::trace("GameApp::init...");
+    if(!initConfig()) return false;
     if(!initSDL()) return false;
     if(!initTime()) return false;
     if(!initResourceManager()) return false;
@@ -58,13 +59,25 @@ bool GameApp::init()
     return true;
 }
 
+bool GameApp::initConfig()
+{
+    try {
+        config_ = std::make_unique<engine::core::Config>("assets/config.json");
+    } catch (const std::exception& e) {
+        spdlog::error("GameApp::initConfig() failed: {}", e.what());
+        return false;
+    }
+    spdlog::trace("initConfig success");
+    return true;
+}
+
 bool GameApp::initSDL()
 {
     if(!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)){  //叠写，返回值是bool值，初始化了窗口、渲染、键鼠+音频
         spdlog::error("SDL_Init failed");
         return false;
     }
-    window_ = SDL_CreateWindow("SunnyLand", 1280, 720, SDL_WINDOW_RESIZABLE);
+    window_ = SDL_CreateWindow(config_->window_title_.c_str(), config_->window_width_, config_->window_height_, SDL_WINDOW_RESIZABLE);
     if(window_ == nullptr){
         spdlog::error("SDL_CreateWindow failed");
         return false;
@@ -75,8 +88,18 @@ bool GameApp::initSDL()
         return false;      
     }
 
-    SDL_SetRenderLogicalPresentation(sdl_renderer_, 640, 360, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-    spdlog::trace("SDL_Init success");
+    // 设置 VSync (开启 VSync：渲染器尽量等显示器刷新时再 present，减少画面撕裂。)
+    int vsync_mode = config_->vsync_enabled_ ? SDL_RENDERER_VSYNC_ADAPTIVE : SDL_RENDERER_VSYNC_DISABLED;
+    SDL_SetRenderVSync(sdl_renderer_, vsync_mode);
+    spdlog::trace("VSync 设置为: {}", config_->vsync_enabled_ ? "Enabled" : "Disabled");
+
+    /*设计逻辑分辨率
+    （游戏内部按照 640 x 360 这个虚拟画布来画，SDL 最后再把它缩放到真实窗口大小）：
+    1.坐标系统更稳定，游戏里可以一直按 640 x 360 的坐标思考
+    2.适合像素风游戏
+    */
+    SDL_SetRenderLogicalPresentation(sdl_renderer_, config_->window_width_ / 2, config_->window_height_ / 2, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    spdlog::trace("SDL 初始化成功。");
     return true;
 }
 
@@ -90,11 +113,12 @@ bool GameApp::initTime()
     4.以后 unique_ptr 析构时，会自动 delete 这个 Time 对象。
     */
     try {
-        time_ = std::make_unique<Time>();
+        time_ = std::make_unique<engine::core::Time>();
     } catch (const std::exception& e) {
         spdlog::error("GameApp::initTime() failed: {}", e.what());
         return false;
     }
+    time_->setTargetFPS(config_->target_fps_);
     spdlog::trace("initTime success");
     return true;
 }
@@ -125,7 +149,7 @@ bool GameApp::initRenderer() {
 
 bool GameApp::initCamera() {
     try {
-        camera_ = std::make_unique<engine::render::Camera>(glm::vec2(640, 360));
+        camera_ = std::make_unique<engine::render::Camera>(glm::vec2(config_->window_width_ / 2, config_->window_height_ / 2));
     } catch (const std::exception& e) {
         spdlog::error("初始化相机失败: {}", e.what());
         return false;
@@ -177,16 +201,16 @@ void GameApp::close()
 }
 
 // --- 测试用函数 ---
-void GameApp::testResourceManager()
-{
-    resource_manager_->getTexture("assets/textures/Actors/eagle-attack.png");
-    resource_manager_->getFont("assets/fonts/VonwaonBitmap-16px.ttf", 16);
-    resource_manager_->getSound("assets/audio/button_click.wav");
+// void GameApp::testResourceManager()
+// {
+//     resource_manager_->getTexture("assets/textures/Actors/eagle-attack.png");
+//     resource_manager_->getFont("assets/fonts/VonwaonBitmap-16px.ttf", 16);
+//     resource_manager_->getSound("assets/audio/button_click.wav");
 
-    resource_manager_->unloadTexture("assets/textures/Actors/eagle-attack.png");
-    resource_manager_->unloadFont("assets/fonts/VonwaonBitmap-16px.ttf", 16);
-    resource_manager_->unloadSound("assets/audio/button_click.wav");
-}
+//     resource_manager_->unloadTexture("assets/textures/Actors/eagle-attack.png");
+//     resource_manager_->unloadFont("assets/fonts/VonwaonBitmap-16px.ttf", 16);
+//     resource_manager_->unloadSound("assets/audio/button_click.wav");
+// }
 
 void GameApp::testRenderer()
 {
