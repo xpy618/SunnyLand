@@ -4,6 +4,7 @@
 #include "../resource/resource_manager.h"
 #include "../render/renderer.h"
 #include "../render/camera.h"
+#include "../input/input_manager.h"
 #include <stdexcept>
 #include <SDL3/SDL.h>  //窗口，纯色图形，按键输入
 #include <spdlog/spdlog.h>
@@ -32,6 +33,7 @@ void GameApp::run()
     while(is_running_){
         time_->update();
         float delta_time = time_->getDeltaTime();
+        input_manager_->update();
 
         handleEvents();
         update(delta_time);
@@ -51,6 +53,7 @@ bool GameApp::init()
     if(!initResourceManager()) return false;
     if(!initRenderer()) return false;
     if(!initCamera()) return false;
+    if(!initInputManager()) return false;
 
     testResourceManager();
 
@@ -158,14 +161,26 @@ bool GameApp::initCamera() {
     return true;
 }
 
-void GameApp::handleEvents()
+bool GameApp::initInputManager()
 {
-    SDL_Event event;
-    while(SDL_PollEvent(&event)){
-        if (event.type == SDL_EVENT_QUIT){
-            is_running_ = false;
-        }
+    try {
+        input_manager_ = std::make_unique<engine::input::InputManager>(sdl_renderer_, config_.get());
+    } catch (const std::exception& e) {
+        spdlog::error("初始化输入管理器失败: {}", e.what());
+        return false;
     }
+    spdlog::trace("输入管理器初始化成功。");
+    return true;
+}
+
+void GameApp::handleEvents() {
+    if (input_manager_->shouldQuit()) {
+        spdlog::trace("GameApp 收到来自 InputManager 的退出请求。");
+        is_running_ = false;
+        return;
+    }
+
+    testInputManager();
 }
 
 void GameApp::update(float /*delta_time*/)
@@ -201,16 +216,16 @@ void GameApp::close()
 }
 
 // --- 测试用函数 ---
-// void GameApp::testResourceManager()
-// {
-//     resource_manager_->getTexture("assets/textures/Actors/eagle-attack.png");
-//     resource_manager_->getFont("assets/fonts/VonwaonBitmap-16px.ttf", 16);
-//     resource_manager_->getSound("assets/audio/button_click.wav");
+void GameApp::testResourceManager()
+{
+    resource_manager_->getTexture("assets/textures/Actors/eagle-attack.png");
+    resource_manager_->getFont("assets/fonts/VonwaonBitmap-16px.ttf", 16);
+    resource_manager_->getSound("assets/audio/button_click.wav");
 
-//     resource_manager_->unloadTexture("assets/textures/Actors/eagle-attack.png");
-//     resource_manager_->unloadFont("assets/fonts/VonwaonBitmap-16px.ttf", 16);
-//     resource_manager_->unloadSound("assets/audio/button_click.wav");
-// }
+    resource_manager_->unloadTexture("assets/textures/Actors/eagle-attack.png");
+    resource_manager_->unloadFont("assets/fonts/VonwaonBitmap-16px.ttf", 16);
+    resource_manager_->unloadSound("assets/audio/button_click.wav");
+}
 
 void GameApp::testRenderer()
 {
@@ -235,5 +250,31 @@ void GameApp::testCamera()
     if (key_state[SDL_SCANCODE_DOWN]) camera_->move(glm::vec2(0, 1));
     if (key_state[SDL_SCANCODE_LEFT]) camera_->move(glm::vec2(-1, 0));
     if (key_state[SDL_SCANCODE_RIGHT]) camera_->move(glm::vec2(1, 0));
+}
+void GameApp::testInputManager()
+{
+    std::vector<std::string> actions = {
+        "move_up",
+        "move_down",
+        "move_left",
+        "move_right",
+        "jump",
+        "attack",
+        "pause",
+        "MouseLeftClick",
+        "MouseRightClick"
+    };
+
+    for (const auto& action : actions) {
+        if (input_manager_->isActionPressed(action)) {
+            spdlog::info(" {} 按下 ", action);
+        }
+        if (input_manager_->isActionReleased(action)) {
+            spdlog::info(" {} 抬起 ", action);
+        }
+        if (input_manager_->isActionDown(action)) {
+            spdlog::info(" {} 按下中 ", action);
+        }
+    }
 }
 }
