@@ -10,17 +10,24 @@ GameObject::GameObject(const std::string &name, const std::string &tag): name_(n
     spdlog::trace("GameObject created: {} {}", name_, tag_);
 }
 
-void GameObject::update(float delta_time)
+void GameObject::handleInput(engine::core::Context& context)
 {
-    for (auto& pair : components_){
-        pair.second->update(delta_time);
+    for (auto& [type, component] : components_){  /*将.first命名为type，.second命名为component*/
+        component->handleInput(context);
     }
 }
 
-void GameObject::render()
+void GameObject::update(float delta_time, engine::core::Context& context)
 {
-    for (auto& pair : components_){
-        pair.second->render();
+    for (auto& [type, component] : components_){
+        component->update(delta_time, context);
+    }
+}
+
+void GameObject::render(engine::core::Context& context)
+{
+    for (auto& [type, component] : components_){
+        component->render(context);
     }
 }
 
@@ -31,12 +38,5 @@ void GameObject::clean()
         pair.second->clean();
     }
     components_.clear();
-}
-
-void GameObject::handleInput()
-{
-    for (auto& pair : components_){
-        pair.second->handleInput();
-    }
 }
 }

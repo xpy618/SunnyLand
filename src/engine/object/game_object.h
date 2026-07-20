@@ -12,7 +12,7 @@ class GameObject final {
 private:
     std::string name_;
     std::string tag_;
-    std::unordered_map<std::type_index, std::unique_ptr<engine::component::Component>> components_;
+    std::unordered_map<std::type_index, std::unique_ptr<engine::component::Component>> components_; /*std::type_index大小，速度，性能强于string*/
     bool need_remove_ = false;
 
 public:
@@ -31,12 +31,12 @@ public:
     void setNeedRemove(bool need_remove) { need_remove_ = need_remove; }
     bool isNeedRemove() const { return need_remove_; }
 
-    template<typename T, typename... Args>
+    template<typename T, typename... Args>  /*模版函数：满足不同数据类型的调用，T*/
     T* addComponent(Args&&... args) {
-        // 检测组件是否合法。  /*  static_assert(condition, message)：静态断言, 必须满足cond,不然报错msg*/
-                            /* std::is_base_of<Base, Derived>::value -- 判断 Base 类型是否是 Derived 类型的基类 */
-        static_assert(std::is_base_of<engine::component::Componrnt, T>::value, "T 必须继承自Component");
-        // 获取类型标识。     /* typeid(T) -- 获取类型信息 */
+        // 检测组件是否合法。     /*  static_assert(condition, message)：静态断言, 必须满足cond,不然报错msg*/
+                                /* std::is_base_of<Base, Derived>::value -- T 必须继承自 Component */
+        static_assert(std::is_base_of<engine::component::Component, T>::value, "T 必须继承自Component");
+        // 获取类型标识。    /* typeid(T) -- 获取类型信息 */
                             /* std::type_index -- 将std::type_info对象的包装为键*/
         auto type_index = std::type_index(typeid(T));
         if (hasComponent<T>()){
@@ -54,7 +54,7 @@ public:
 
     template<typename T>
     T* getComponent() const {
-        static_assert(std::is_base_of<engine::component::Componrnt, T>::value, "T 必须继承自Component");
+        static_assert(std::is_base_of<engine::component::Component, T>::value, "T 必须继承自Component");
         auto type_index = std::type_index(typeid(T));
         auto it = components_.find(type_index);
         if (it != components_.end()) {
@@ -65,13 +65,13 @@ public:
 
     template<typename T>
     bool hasComponent() const {
-        static_assert(std::is_base_of<engine::component::Componrnt, T>::value, "T 必须继承自Component");
+        static_assert(std::is_base_of<engine::component::Component, T>::value, "T 必须继承自Component");
         return components_.contains(std::type_index(typeid(T)));  /*c++20新增，判断key是否存在，返回bool值*/
     }
 
     template<typename T>
     void removeComponent() {
-        static_assert(std::is_base_of<engine::component::Componrnt, T>::value, "T 必须继承自Component");
+        static_assert(std::is_base_of<engine::component::Component, T>::value, "T 必须继承自Component");
         auto type_index = std::type_index(typeid(T));
         auto it = components_.find(type_index);
         if (it != components_.end()) {
@@ -80,9 +80,9 @@ public:
         }
     }
 
-    void update(float delta_time);
-    void render();
+    void handleInput(engine::core::Context& context);
+    void update(float delta_time, engine::core::Context& context);
+    void render(engine::core::Context& context);
     void clean();
-    void handleInput();
 };
 }

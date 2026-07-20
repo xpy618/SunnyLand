@@ -1,5 +1,9 @@
 #pragma once
 
+namespace engine::core {
+    class Context;
+}
+
 namespace engine::object {
     class GameObject;
 }
@@ -26,9 +30,9 @@ public:
 
 protected: /*只有gameobject和子类可以访问*/
     virtual void init() {}
-    virtual void handleInput() {}
-    virtual void update(float) {}
-    virtual void render() {}
+    virtual void handleInput(engine::core::Context& context) {}
+    virtual void update(float delta_time, engine::core::Context& context) = 0; //纯虚，子类必须复现
+    virtual void render(engine::core::Context& context) {}
     virtual void clean() {}
 };
 }
